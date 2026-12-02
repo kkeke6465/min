@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>航港倉儲與內陸拖車配送大數據儀表板 - ex.xlsx</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #a78bfa;
+      --accent: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 24px;
+    }
+    .container { max-width: 1360px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--card-border);
+    }
+    header h1 { font-size: 1.6rem; color: var(--primary); }
+    header p { color: var(--muted); font-size: 0.95rem; }
+    .upload-box {
+      background: var(--card); border: 2px dashed var(--primary); border-radius: 12px;
+      padding: 24px; text-align: center; margin-bottom: 24px;
+    }
+    .btn {
+      background: var(--primary); color: #0f172a; border: none; padding: 10px 18px;
+      border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.95rem; margin: 6px;
+    }
+    .btn-secondary { background: #334155; color: var(--text); }
+    .section { display: none; }
+    .section.active { display: block; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 20px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 20px; margin-bottom: 20px; }
+    .card { background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; padding: 18px; }
+    .kpi-title { color: var(--muted); font-size: 0.9rem; margin-bottom: 6px; }
+    .kpi-value { font-size: 1.8rem; font-weight: bold; color: var(--primary); }
+    .kpi-sub { font-size: 0.85rem; color: var(--muted); margin-top: 4px; }
+    .controls {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;
+      background: var(--card); border: 1px solid var(--card-border); border-radius: 12px;
+      padding: 18px; margin-bottom: 20px;
+    }
+    .control-group label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .control-group select, .control-group input[type="range"] {
+      width: 100%; padding: 8px; border-radius: 6px; border: 1px solid var(--card-border);
+      background: #0f172a; color: var(--text);
+    }
+    .insight-list { list-style: none; display: grid; gap: 10px; }
+    .insight-item {
+      padding: 12px 14px; border-radius: 8px; background: #0f172a; border-left: 4px solid var(--primary);
+      font-size: 0.95rem;
+    }
+    .schema-badges { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+    .badge {
+      background: #0f172a; border: 1px solid var(--card-border); padding: 6px 12px;
+      border-radius: 20px; font-size: 0.85rem; color: var(--primary);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 10px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--card-border); }
+    th { color: var(--primary); background: #0f172a; position: sticky; top: 0; }
+    .table-wrap { max-height: 320px; overflow-y: auto; }
+    .tag { padding: 3px 8px; border-radius: 12px; font-size: 0.8rem; font-weight: bold; }
+    .tag-ok { background: rgba(34,197,94,0.2); color: #4ade80; }
+    .tag-bad { background: rgba(239,68,68,0.2); color: #f87171; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🚛 航港倉儲與內陸拖車配送大數據儀表板 (練習版)</h1>
+        <p>對應練習檔 ex.xlsx • 倉儲週轉天數監控 • 車隊準時率與運費成本分析</p>
+      </div>
+      <div>
+        <a href="index.htm" class="btn btn-secondary" style="text-decoration:none;">← 返回主教學儀表板 (index.htm)</a>
+      </div>
+    </header>
+
+    <div class="upload-box">
+      <h3>📂 上傳練習用 Excel 資料檔 (ex.xlsx)</h3>
+      <p style="color:var(--muted); margin:8px 0;">請選擇 ex.xlsx 或點擊一鍵載入練習檔</p>
+      <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none;" />
+      <button class="btn" onclick="document.getElementById('fileInput').click()">選擇 Excel 檔案</button>
+      <button class="btn btn-secondary" id="loadSampleBtn">一鍵載入練習檔 (ex.xlsx)</button>
+      <div id="fileStatus" style="margin-top:10px; color:var(--accent); font-size:0.9rem;"></div>
+    </div>
+
+    <div id="dashboard" class="section">
+      <div class="card" style="margin-bottom:20px;">
+        <h3>🔍 多工作表關聯解析結果</h3>
+        <div class="schema-badges" id="schemaBadges"></div>
+      </div>
+
+      <div class="controls">
+        <div class="control-group">
+          <label for="filterWh">倉儲站點篩選</label>
+          <select id="filterWh"><option value="ALL">全部站點</option></select>
+        </div>
+        <div class="control-group">
+          <label for="filterFleet">拖車車隊篩選</label>
+          <select id="filterFleet"><option value="ALL">全部車隊</option></select>
+        </div>
+        <div class="control-group">
+          <label for="filterOnTime">準時狀態篩選</label>
+          <select id="filterOnTime">
+            <option value="ALL">全部狀態</option>
+            <option value="準時">準時</option>
+            <option value="延遲">延遲</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="storageThreshold">倉儲天數警戒線：<span id="storageVal" style="color:var(--primary);font-weight:bold;">4</span> 天</label>
+          <input type="range" id="storageThreshold" min="1" max="7" value="4" step="1" />
+        </div>
+      </div>
+
+      <div class="grid-4">
+        <div class="card">
+          <div class="kpi-title">配送工單總數</div>
+          <div class="kpi-value" id="kpiOrders">0</div>
+          <div class="kpi-sub">筆配送紀錄</div>
+        </div>
+        <div class="card">
+          <div class="kpi-title">車隊準時率</div>
+          <div class="kpi-value" id="kpiOnTimeRate">0%</div>
+          <div class="kpi-sub" id="kpiOnTimeSub">準時 0 筆</div>
+        </div>
+        <div class="card">
+          <div class="kpi-title">平均倉儲天數</div>
+          <div class="kpi-value" id="kpiAvgDays">0 天</div>
+          <div class="kpi-sub" id="kpiOverDays">超過警戒：0 筆</div>
+        </div>
+        <div class="card">
+          <div class="kpi-title">總配送運費 (NTD)</div>
+          <div class="kpi-value" id="kpiFreight">$0</div>
+          <div class="kpi-sub">含倉租與拖車運費</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:20px;">
+        <h3>💡 倉儲與配送分析建議</h3>
+        <ul class="insight-list" id="insightList" style="margin-top:12px;"></ul>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>📊 各拖車車隊總運費 (NTD)</h3>
+          <canvas id="fleetChart" height="220"></canvas>
+        </div>
+        <div class="card">
+          <h3>📈 各倉儲站點配送櫃量 (TEU)</h3>
+          <canvas id="whChart" height="220"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>📋 配送工單關聯明細</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>工單編號</th>
+                <th>倉儲站點</th>
+                <th>拖車車隊</th>
+                <th>目的地工業區</th>
+                <th>貨櫃數 (TEU)</th>
+                <th>倉儲天數</th>
+                <th>準時狀態</th>
+                <th>總運費 (NTD)</th>
+              </tr>
+            </thead>
+            <tbody id="detailBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let joinedData = [];
+    let fleetChartObj = null;
+    let whChartObj = null;
+
+    document.getElementById('fileInput').addEventListener('change', e => {
+      if (e.target.files.length) {
+        const reader = new FileReader();
+        reader.onload = ev => processWorkbook(XLSX.read(new Uint8Array(ev.target.result), { type: 'array' }), e.target.files[0].name);
+        reader.readAsArrayBuffer(e.target.files[0]);
+      }
+    });
+
+    document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+      try {
+        const res = await fetch('ex.xlsx');
+        if (!res.ok) throw new Error('無法讀取 ex.xlsx');
+        processWorkbook(XLSX.read(await res.arrayBuffer(), { type: 'array' }), 'ex.xlsx (練習檔)');
+      } catch (err) {
+        document.getElementById('fileStatus').textContent = '載入失敗：請確認透過本機伺服器開啟，或手動上傳 ex.xlsx';
+      }
+    });
+
+    function processWorkbook(wb, fileName) {
+      const sheets = {};
+      wb.SheetNames.forEach(n => sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n]));
+      document.getElementById('schemaBadges').innerHTML = wb.SheetNames.map(n => `<span class="badge">工作表：${n} (${sheets[n].length} 筆)</span>`).join('');
+
+      const whMap = Object.fromEntries((sheets['倉儲站點表'] || []).map(w => [w['站點代碼'], w]));
+      const fltMap = Object.fromEntries((sheets['拖車車隊表'] || []).map(f => [f['車隊代碼'], f]));
+
+      joinedData = (sheets['配送工單紀錄'] || []).map(d => ({
+        ...d,
+        站點名稱: (whMap[d['站點代碼']] || {})['站點名稱'] || d['站點代碼'],
+        車隊名稱: (fltMap[d['車隊代碼']] || {})['車隊名稱'] || d['車隊代碼']
+      }));
+
+      const whSel = document.getElementById('filterWh');
+      const fltSel = document.getElementById('filterFleet');
+      whSel.innerHTML = '<option value="ALL">全部站點</option>' + [...new Set(joinedData.map(d => d.站點名稱))].map(w => `<option value="${w}">${w}</option>`).join('');
+      fltSel.innerHTML = '<option value="ALL">全部車隊</option>' + [...new Set(joinedData.map(d => d.車隊名稱))].map(f => `<option value="${f}">${f}</option>`).join('');
+
+      document.getElementById('fileStatus').textContent = `✅ 已成功載入「${fileName}」，共關聯 ${joinedData.length} 筆配送工單！`;
+      document.getElementById('dashboard').classList.add('active');
+      updateDashboard();
+    }
+
+    ['filterWh', 'filterFleet', 'filterOnTime', 'storageThreshold'].forEach(id => {
+      document.getElementById(id).addEventListener('input', updateDashboard);
+    });
+
+    function updateDashboard() {
+      const wh = document.getElementById('filterWh').value;
+      const flt = document.getElementById('filterFleet').value;
+      const onTime = document.getElementById('filterOnTime').value;
+      const threshold = Number(document.getElementById('storageThreshold').value);
+      document.getElementById('storageVal').textContent = threshold;
+
+      const filtered = joinedData.filter(d =>
+        (wh === 'ALL' || d.站點名稱 === wh) &&
+        (flt === 'ALL' || d.車隊名稱 === flt) &&
+        (onTime === 'ALL' || d['準時送達'] === onTime)
+      );
+
+      const onTimeCnt = filtered.filter(d => d['準時送達'] === '準時').length;
+      const onTimeRate = filtered.length ? ((onTimeCnt / filtered.length) * 100).toFixed(1) : 0;
+      const avgDays = filtered.length ? (filtered.reduce((s, d) => s + Number(d['倉儲天數'] || 0), 0) / filtered.length).toFixed(1) : 0;
+      const overDays = filtered.filter(d => Number(d['倉儲天數'] || 0) > threshold).length;
+      const totalFreight = filtered.reduce((s, d) => s + Number(d['總運費_NTD'] || 0), 0);
+
+      document.getElementById('kpiOrders').textContent = filtered.length;
+      document.getElementById('kpiOnTimeRate').textContent = `${onTimeRate}%`;
+      document.getElementById('kpiOnTimeSub').textContent = `準時 ${onTimeCnt} 筆 / 總計 ${filtered.length} 筆`;
+      document.getElementById('kpiAvgDays').textContent = `${avgDays} 天`;
+      document.getElementById('kpiOverDays').textContent = `超過 ${threshold} 天：${overDays} 筆`;
+      document.getElementById('kpiFreight').textContent = `NT$${totalFreight.toLocaleString()}`;
+
+      document.getElementById('insightList').innerHTML = `
+        <li class="insight-item"><strong>準時率評估：</strong>目前篩選條件下，車隊準時率為 <strong>${onTimeRate}%</strong>。</li>
+        <li class="insight-item"><strong>倉儲週轉警示：</strong>共有 <strong>${overDays} 筆</strong> 工單倉儲天數超過 <strong>${threshold} 天</strong>，建議優先排程拖運以降低倉租成本。</li>
+      `;
+
+      const fltStats = {}, whStats = {};
+      filtered.forEach(d => {
+        fltStats[d.車隊名稱] = (fltStats[d.車隊名稱] || 0) + Number(d['總運費_NTD'] || 0);
+        whStats[d.站點名稱] = (whStats[d.站點名稱] || 0) + Number(d['貨櫃數_TEU'] || 0);
+      });
+
+      if (fleetChartObj) fleetChartObj.destroy();
+      fleetChartObj = new Chart(document.getElementById('fleetChart'), {
+        type: 'bar',
+        data: { labels: Object.keys(fltStats), datasets: [{ label: '總運費 (NTD)', data: Object.values(fltStats), backgroundColor: '#a78bfa' }] },
+        options: { plugins: { legend: { labels: { color: '#f8fafc' } } }, scales: { x: { ticks: { color: '#94a3b8' } }, y: { ticks: { color: '#94a3b8' } } } }
+      });
+
+      if (whChartObj) whChartObj.destroy();
+      whChartObj = new Chart(document.getElementById('whChart'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(whStats), datasets: [{ data: Object.values(whStats), backgroundColor: ['#a78bfa', '#38bdf8', '#22c55e', '#f59e0b'] }] },
+        options: { plugins: { legend: { labels: { color: '#f8fafc' } } } }
+      });
+
+      document.getElementById('detailBody').innerHTML = filtered.map(d => `
+        <tr>
+          <td>${d['工單編號']}</td>
+          <td>${d.站點名稱}</td>
+          <td>${d.車隊名稱}</td>
+          <td>${d['目的地工業區']}</td>
+          <td>${d['貨櫃數_TEU']}</td>
+          <td>${d['倉儲天數']} 天</td>
+          <td><span class="tag ${d['準時送達'] === '準時' ? 'tag-ok' : 'tag-bad'}">${d['準時送達']}</span></td>
+          <td>NT$${Number(d['總運費_NTD']).toLocaleString()}</td>
+        </tr>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
